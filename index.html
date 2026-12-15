@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Unfucked Club · Money Dashboard</title>
-<meta name="description" content="Your free Money Dashboard from Unfucked Club (the Empire side): keep your business money and your personal money separate, see what to set aside for taxes, and know what is actually yours.">
+<title>Unfcked App · Money Dashboard</title>
+<meta name="description" content="Your Money Dashboard inside the Unfcked App: keep your business money and personal money separate, see what to set aside for taxes, and know what is actually yours.">
 <meta name="robots" content="noindex, nofollow">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Unfucked Club · Money Dashboard">
+<meta property="og:title" content="Unfcked App · Money Dashboard">
 <meta property="og:description" content="Track your income, business expenses and personal spending in one beautiful place. Free, private, no login.">
 <meta name="theme-color" content="#A0525E">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Unfucked Club">
+<meta name="apple-mobile-web-app-title" content="Unfcked App">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23A0525E'/%3E%3Ctext x='32' y='43' font-size='34' text-anchor='middle' fill='%23FBF6F4' font-family='Georgia,serif'%3EU%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -244,13 +244,13 @@ select.in.warn{background-color:var(--red-l)}
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="brand">Unfucked Club<small>Money Dashboard</small></div>
+    <div class="brand">Unfcked App<small>Money Dashboard · English</small></div>
     <div class="topr"><div class="saved" id="saved"><i></i><span></span></div><div id="acct"></div></div>
   </div>
   <div class="nav" id="nav"></div>
   <div id="view"></div>
   <div class="foot">
-    Made with love by <b>Indy</b> ♡ · <b>Unfucked Club</b> · <a href="https://stan.store/IndySantos" target="_blank" rel="noopener" style="color:var(--rose);font-weight:600">Join the Unfucked Club waitlist →</a><br>
+    Made with love by <b>Indy</b> ♡ · <b>Unfcked App</b> · <a href="https://stan.store/IndySantos" target="_blank" rel="noopener" style="color:var(--rose);font-weight:600">Join the Unfucked Club waitlist →</a><br>
     Your numbers are saved to your own account, so they look the same on your phone and your computer. Other members can’t see them. You can download a backup any time (Settings → Your data).<br>
     Tax figures are simple estimates, not tax advice. Talk to your accountant.
   </div>
@@ -316,6 +316,7 @@ const fresh = () => ({
   income: [], business: [], personal: [],
   goals: ['Emergency fund', 'Tax savings', 'Dream trip'].map(n => ({ id: uid(), name: n, target: '', saved: '', deadline: '' })),
   lists: defaultLists(),
+  planner: null,
 });
 
 function normalize(s) {
@@ -329,6 +330,7 @@ function normalize(s) {
     personal: Array.isArray(s.personal) ? s.personal : [],
     goals: Array.isArray(s.goals) ? s.goals : f.goals,
     lists: Object.assign(f.lists, s.lists || {}),
+    planner: s.planner || null,
   };
 }
 
