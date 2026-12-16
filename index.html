@@ -339,7 +339,7 @@ const sb = (window.supabase && window.supabase.createClient)
   ? window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   : null;
 let state = fresh();
-let user = null, phase = 'loading', authMode = 'signin';   // phase: loading | auth | error | app
+let user = null, phase = 'loading', authMode = 'signin', localOnly = false;   // phase: loading | auth | error | app
 let lastSynced = null, flushP = null, retryTimer = null, saveTimer = null;
 let dirtyVer = 0, savedVer = 0, gen = 0;   // gen changes on every edit/save, so an old answer from the server can never overwrite newer numbers
 const isDirty = () => dirtyVer > savedVer;
@@ -352,11 +352,12 @@ const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
 function setStatus(kind) {
   const el = document.querySelector('#saved span'), dot = document.querySelector('#saved i');
   if (!el) return;
-  const M = { saving: ['Saving…', 'var(--gold)'], saved: ['Saved to your account', 'var(--sage)'], offline: ['Offline — will save when you’re back', 'var(--red)'] };
+  const M = { saving: ['Saving…', 'var(--gold)'], saved: ['Saved to your account', 'var(--sage)'], local: ['Saved on this device', 'var(--sage)'], offline: ['Offline — will save when you’re back', 'var(--red)'] };
   const [t, c] = M[kind] || ['', 'transparent'];
   el.textContent = t; dot.style.background = c;
 }
 function save() {
+  if (localOnly) { lsSet(LEGACY_KEY, JSON.stringify(state)); setStatus('local'); return; }
   if (!user) return;
   dirtyVer++; gen++;
   clearTimeout(saveTimer);
@@ -364,6 +365,7 @@ function save() {
   saveTimer = setTimeout(flush, 700);
 }
 function flush() {
+  if (localOnly) return Promise.resolve();
   if (!user || !sb) return Promise.resolve();
   clearTimeout(saveTimer);
   if (flushP) return flushP;
@@ -389,6 +391,7 @@ function flush() {
   return flushP;
 }
 async function pull() {            // another device may have changed things: fetch the latest when you come back to the tab
+  if (localOnly) return;
   if (!user || !sb || phase !== 'app' || isDirty() || flushP) return;
   const g = gen;
   const { data, error } = await sb.from('user_data').select('data, updated_at').eq('user_id', user.id).maybeSingle();
@@ -419,7 +422,15 @@ async function enterApp(session) {
   phase = 'app'; authMode = 'signin'; render();
   setStatus(isDirty() ? 'saving' : 'saved');
 }
+function enterLocal() {
+  let saved = null;
+  try { saved = JSON.parse(lsGet(LEGACY_KEY) || 'null'); } catch (e) {}
+  state = saved ? normalize(saved) : fresh();
+  localOnly = true; user = null; phase = 'app'; authMode = 'signin';
+  render(); setStatus('local');
+}
 async function signOut() {
+  if (localOnly) { localOnly = false; phase = 'auth'; render(); return; }
   await flush();
   if (isDirty() && !confirm('Your latest changes have not saved yet. Sign out anyway?')) return;
   const uid = user && user.id;
@@ -492,7 +503,7 @@ function renderAuth() {
     <form id="authForm" novalidate><div class="form" style="grid-template-columns:1fr">${emailField}${pwField}</div>
     <div id="authMsg" class="banner" style="display:none;margin:14px 0 0"></div>
     <div style="margin-top:16px"><button class="btn" type="submit" style="width:100%;justify-content:center">${T[2]}</button></div></form>
-    <div class="authlinks">${links}</div></div>`;
+    <div class="authlinks">${links}</div><div style="margin-top:14px"><button class="btn ghost" type="button" data-local style="width:100%;justify-content:center">Continue on this device</button></div><div class="cardsub" style="margin-top:8px;text-align:center">Saves only in this browser while cloud sign-in is unavailable.</div></div>`;
 }
 
 
@@ -927,7 +938,7 @@ function renderSettings() {
   <div class="card set"><h3>Your account</h3>
     <div class="cardsub" style="margin:0">Signed in as <b>${esc(user ? user.email : '')}</b>. Your numbers are saved to this account, so you see the same thing on your phone and your computer.</div>
     <div class="form"><label>Change your password<input class="in" type="password" id="newPw" autocomplete="new-password" placeholder="At least 8 characters"></label></div>
-    <div class="dataactions"><button class="btn" data-chpw>Change password</button><button class="btn ghost" data-signout>Sign out</button></div></div>
+    <div class="dataactions">${localOnly?'':'<button class="btn" data-chpw>Change password</button>'}<button class="btn ghost" data-signout>${localOnly?'Back':'Sign out'}</button></div></div>
   <div class="card set"><h3>Your data</h3>
     <div class="cardsub" style="margin:0">Your numbers are saved to your account. Download a backup any time if you want a copy of your own.</div>
     <div class="dataactions">
@@ -949,14 +960,14 @@ function go(t) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function render() {
-  const inApp = phase === 'app' && user && authMode !== 'recover';
-  document.getElementById('acct').innerHTML = inApp ? '<button class="linkbtn" data-signout style="color:var(--muted);font-size:12px;text-decoration:none">Sign out</button>' : '';
+  const inApp = phase === 'app' && (user || localOnly) && authMode !== 'recover';
+  document.getElementById('acct').innerHTML = inApp ? `<button class="linkbtn" data-signout style="color:var(--muted);font-size:12px;text-decoration:none">${localOnly?'Back':'Sign out'}</button>` : '';
   document.getElementById('saved').style.display = inApp ? '' : 'none';
   const v = document.getElementById('view');
   if (!inApp) {
     document.getElementById('nav').innerHTML = '';
     v.innerHTML = phase === 'loading' ? '<div class="card auth"><div class="empty" style="text-align:center">Loading your numbers…</div></div>'
-      : phase === 'error' ? '<div class="card auth"><h2>Can’t reach your account</h2><div class="cardsub">Check your internet connection and try again. Your numbers are safe.</div><button class="btn" data-retryload>Try again</button></div>'
+      : phase === 'error' ? '<div class="card auth"><h2>Cloud sign-in is temporarily unavailable</h2><div class="cardsub">You can continue on this device and your data will stay saved in this browser.</div><button class="btn" data-retryload>Try again</button><button class="btn ghost" data-local style="margin-left:8px">Continue on this device</button></div>'
       : renderAuth();
     return;
   }
@@ -1079,6 +1090,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   const d = b.dataset;
   if (d.authmode) { authMode = d.authmode; render(); return; }
+  if (d.local !== undefined) { enterLocal(); return; }
   if (d.signout !== undefined) return signOut();
   if (d.chpw !== undefined) return changePassword();
   if (d.retryload !== undefined) { sb.auth.getSession().then(({ data }) => data.session ? enterApp(data.session) : (phase = 'auth', render())); return; }
