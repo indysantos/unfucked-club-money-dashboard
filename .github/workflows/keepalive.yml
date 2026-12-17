@@ -1,0 +1,19 @@
+name: Manter banco ativo
+on:
+  schedule:
+    - cron: "17 15 */3 * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar o banco (Supabase) para ele nao pausar
+        run: |
+          for i in 1 2 3; do
+            r=$(curl -s -m 30 -X POST https://icyjbcosrnhacintrapl.supabase.co/rest/v1/rpc/keepalive \
+              -H 'apikey: sb_publishable_EHOPWD1cwFxEQ091r4ipVA_japXhkd6' -H 'Content-Type: application/json' -d '{}')
+            echo "Resposta: $r"
+            case "$r" in *20*) exit 0;; esac
+            sleep 30
+          done
+          exit 1
