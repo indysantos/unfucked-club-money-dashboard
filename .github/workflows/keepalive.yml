@@ -1,7 +1,8 @@
 name: Manter banco ativo
 on:
   schedule:
-    - cron: "17 15 */3 * *"
+    - cron: "17 15 * * *"
+    - cron: "47 3 * * *"
   workflow_dispatch:
 jobs:
   ping:
@@ -9,10 +10,14 @@ jobs:
     steps:
       - name: Chamar o banco (Supabase) para ele nao pausar
         run: |
+          K='sb_publishable_EHOPWD1cwFxEQ091r4ipVA_japXhkd6'
+          U='https://icyjbcosrnhacintrapl.supabase.co'
           for i in 1 2 3; do
-            r=$(curl -s -m 30 -X POST https://icyjbcosrnhacintrapl.supabase.co/rest/v1/rpc/keepalive \
-              -H 'apikey: sb_publishable_EHOPWD1cwFxEQ091r4ipVA_japXhkd6' -H 'Content-Type: application/json' -d '{}')
+            r=$(curl -s -m 30 -X POST "$U/rest/v1/rpc/keepalive" -H "apikey: $K" -H 'Content-Type: application/json' -d '{}')
             echo "Resposta: $r"
+            curl -s -m 30 "$U/rest/v1/user_data?select=user_id&limit=1" -H "apikey: $K" -o /dev/null -w "user_data %{http_code}\n" || true
+            curl -s -m 30 "$U/rest/v1/user_data_pt?select=user_id&limit=1" -H "apikey: $K" -o /dev/null -w "user_data_pt %{http_code}\n" || true
+            curl -s -m 30 "$U/auth/v1/health" -H "apikey: $K" -o /dev/null -w "auth %{http_code}\n" || true
             case "$r" in *20*) exit 0;; esac
             sleep 30
           done
